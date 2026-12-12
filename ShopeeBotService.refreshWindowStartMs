@@ -1,0 +1,18 @@
+    companion object {
+        @Volatile
+        var isBotActive = false
+
+        @Volatile
+        var isScheduleArmed = false
+
+        @Volatile
+        var targetTimeMillis = 0L
+
+        const val preStartLeadMs = 200L
+
+        @Volatile
+        var refreshWindowStartMs = 3000L
+
+        const val refreshWindowStopBeforeTargetMs = 450L
+        const val refreshIntervalMs = 1100L
+    }
