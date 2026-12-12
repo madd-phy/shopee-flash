@@ -22,19 +22,35 @@ class ShopeeBotService : AccessibilityService() {
         var targetTimeMillis = 0L
 
         const val preStartLeadMs = 200L
+        const val refreshWindowStartMs = 3000L
+        const val refreshWindowStopBeforeTargetMs = 450L
+        const val refreshIntervalMs = 1100L
     }
 
     private val handler = Handler(Looper.getMainLooper())
     private var lastActionTime = 0L
+    private var lastRefreshTime = 0L
     private val minActionIntervalMs = 120L
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
 
         val now = System.currentTimeMillis()
-        if (isScheduleArmed && targetTimeMillis > 0L && now >= targetTimeMillis - preStartLeadMs) {
-            isScheduleArmed = false
-            isBotActive = true
+
+        if (isScheduleArmed && targetTimeMillis > 0L) {
+            val timeUntilTarget = targetTimeMillis - now
+
+            if (timeUntilTarget in refreshWindowStopBeforeTargetMs..refreshWindowStartMs) {
+                if (now - lastRefreshTime >= refreshIntervalMs) {
+                    lastRefreshTime = now
+                    performPullToRefreshSwipe()
+                }
+            }
+
+            if (now >= targetTimeMillis - preStartLeadMs) {
+                isScheduleArmed = false
+                isBotActive = true
+            }
         }
 
         if (!isBotActive) return
@@ -60,6 +76,30 @@ class ShopeeBotService : AccessibilityService() {
             }, 600L)
             return
         }
+    }
+
+    private fun performPullToRefreshSwipe() {
+        val displayMetrics = resources.displayMetrics
+        val width = displayMetrics.widthPixels.toFloat()
+        val height = displayMetrics.heightPixels.toFloat()
+
+        if (width <= 0f || height <= 0f) return
+
+        val startX = width * 0.5f
+        val startY = height * 0.28f
+        val endY = height * 0.72f
+
+        val swipePath = Path().apply {
+            moveTo(startX, startY)
+            lineTo(startX, endY)
+        }
+
+        val stroke = GestureDescription.StrokeDescription(swipePath, 0L, 220L)
+        val gesture = GestureDescription.Builder()
+            .addStroke(stroke)
+            .build()
+
+        dispatchGesture(gesture, null, null)
     }
 
     private fun triggerButtonAction(rootNode: AccessibilityNodeInfo, targetText: String): Boolean {
